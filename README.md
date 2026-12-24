@@ -20,6 +20,14 @@
 
 ## 快速上手
 
+### 一句話交給 Agent
+
+已裝好 Claude Code、Codex 等 coding agent 的話，可以把下面這句直接貼給它，讓它照 README 帶你裝：
+
+```text
+請 clone https://github.com/hibikiwtnb/aichan-groupchat ，閱讀 README.md 與 docs/，依「快速上手」幫我在這台機器上完成安裝與設定：檢查需求、用 config.example.json 建立設定、引導我取得 Telegram api_id/api_hash 並登入、建立所需的 bot 與群組，最後跑一次測試確認成員能在群裡回話；需要我提供憑證或驗證碼時停下來問我，不要把任何憑證寫進 repo。
+```
+
 ### 需求
 
 - Python 3.12+（聊天室核心以標準函式庫為主，不需要 pip 安裝）
