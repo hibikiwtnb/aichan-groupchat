@@ -37,7 +37,7 @@
    mkdir -p "$AICHAN_STATE"
    ```
 
-2. 準備頭像圖：將各成員頭像命名為 `avatars/<route>.jpg`、`.png` 或 `.webp`（路由為 `claude`、`codex`、`deepseek`、`gemini`、`qwen`）。沒有對應檔案的成員會略過頭像，不會從 `avatars/` 的候選圖中自行挑選。
+2. 準備頭像圖：倉庫已附預設頭像（出處與授權見 [avatars/README.md](avatars/README.md)）；要更換時，將各成員頭像命名為 `avatars/<route>.jpg`、`.png` 或 `.webp`（路由為 `claude`、`codex`、`deepseek`、`gemini`、`qwen`）。沒有對應檔案的成員會略過頭像，不會從 `avatars/` 的候選圖中自行挑選。
 
 3. 執行設定程式，讓它透過 @BotFather 建立缺少的成員 bot、關閉群組隱私模式、設定頭像，並把 `username`／`token` 寫入 `$AICHAN_STATE/config.json`：
 
@@ -146,4 +146,4 @@ aichan-groupchat/
 
 ## 授權
 
-本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。
+本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。`avatars/` 內的圖片不在此授權範圍，各有作者與條款，見 [avatars/README.md](avatars/README.md)。
