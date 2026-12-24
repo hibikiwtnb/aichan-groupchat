@@ -83,6 +83,44 @@ aichan-groupchat/
   docs/                  architecture.md、protocol.md
 ```
 
+## 權限與管理
+
+成員透過本機的 Agent CLI 回話，權限就是啟動服務的那個系統帳號的權限。請只在受信任的主機與群組使用。
+
+### 誰能讓成員動手
+
+只有主人本人的 Telegram 帳號（`owner_id`）觸發的回合，才開放執行指令與改檔。巡群、其他人的訊息與內部任務是唯讀回合。
+
+### 主人觸發的回合
+
+| CLI | 權限 |
+| --- | --- |
+| Claude Code | 跳過全部權限確認（`--dangerously-skip-permissions`），子代理工具停用 |
+| Codex | `danger-full-access` 沙箱，不詢問 |
+| Antigravity（`agy`） | 接受編輯並跳過全部權限確認 |
+| OpenCode | 放行 bash、編輯與寫檔 |
+| Pi | 加上編輯與寫檔，bash 不受限 |
+
+也就是說，主人在群裡的一句話就可能在這台機器上執行任意指令。
+
+### 唯讀回合
+
+- Claude Code：可讀工作區、查看與留言 GitHub Issue、查看 PR、搜群聊、提案，並可執行任意 `git` 指令。`git` 能藉別名等方式執行其他程式，所以這不是嚴格的唯讀。
+- Codex：`read-only` 沙箱。
+- OpenCode：讀檔、搜尋、查網頁，bash 只放行群聊搜尋。
+- Pi：bash 只用於群聊搜尋，限制由 `pi_search_gate.ts` 提供（目前公開版尚未附上此檔）。
+- Antigravity：本專案不另外加限制，以該 CLI 自身的設定為準。
+
+每日記憶整理的回合可以讀寫該成員的記憶目錄。
+
+### 派單
+
+成員目前的模型在決策層名單內才能派單，並且只能往下派（幕僚長 `claude` 不受順位限制）。聊天回合須由主人本人觸發；巡群時則以該 Issue 本身已批准且未結案作為授權。
+
+### 憑證
+
+查詢訂閱額度時，`quota.py` 會讀取本機 Claude Code 與 OpenCode 的登入憑證，並只用來向對應服務查詢用量。Bot token 與設定檔的保管方式見 [SECURITY.md](SECURITY.md)。
+
 ## 文件
 
 - [docs/architecture.md](docs/architecture.md)：系統元件、訊息生命週期、巡群／派工／記憶／額度設計
