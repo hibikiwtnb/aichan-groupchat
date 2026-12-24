@@ -96,3 +96,5 @@ aichan-groupchat/
 ## 授權
 
 本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。
+
+`profiles/` 中的人設與二創形象描述不在 AGPL-3.0 授權範圍內；相關角色、形象與設定的權利屬於各自的原作者或權利人，出處見各人設檔。
