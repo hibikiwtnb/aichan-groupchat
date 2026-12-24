@@ -30,6 +30,10 @@
 
 ![娛樂示例：主人與五位成員玩成語麻將，Claude 以「人外有人」胡牌](docs/images/chat-play.png)
 
+想單獨說說話，就私聊她。她記得你說過的事，也會主動來找你：
+
+![私聊示例：Claude 主動關心主人的上台報告，叮嚀主人別再加班、去吃頓好的](docs/images/chat-dm.png)
+
 圖中角色的作者、來源與授權見 [avatars/README.md](avatars/README.md)。
 
 ## 快速上手
