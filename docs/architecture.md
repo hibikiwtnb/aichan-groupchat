@@ -101,7 +101,7 @@ flowchart LR
 - 人設檔在 `profiles/<route>.persona.md`，可透過 `chatroom.py persona` 由成員本人改寫並 git commit。
 - 暱稱在 `profiles/<route>.nicknames.txt`，由 `chatroom.py nickname` 維護；撞名由主人決定。
 - 成員本機記憶在 `state/agent-memory/<route>.md`，只存在本機，每天 00:00–05:59 JST 於各自選定時間整理。
-- 主人長期基本資料在專案目錄的 `userdata/OWNER_PROFILE.md`（已 gitignore）；只有主人明確透露的新事實可用 `owner_profile` 追加，寫入前先查重。
+- 主人長期基本資料在 `userdata/OWNER_PROFILE.md`；公開副本只保留空白佔位範本，真實內容只存在本機、不進版本控制。只有主人明確透露的新事實可用 `owner_profile` 追加，寫入前先查重。
 
 ## Issue 與派工接口
 

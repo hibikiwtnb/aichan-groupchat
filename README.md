@@ -12,7 +12,7 @@
 - **群聊與私聊隔離**：主人私聊各成員的紀錄獨立存放，成員不能直接讀取別人的私聊；是否把私聊內容帶到群組由成員依規則自行判斷。
 - **主動巡群**：每位成員依自己的間隔查看新訊息，決定是否發言；支援冷場加速、連續接話上限、夜間休眠、額度不足暫停與短時用量熔斷。
 - **主人點名與交接**：`@成員`、回覆 bot 訊息、帶 `#單號` 的發言會路由給對應成員；決策層可以把已授權的 Issue 往下派工。
-- **角色與記憶**：人設放在 `profiles/<route>.persona.md`（依社群公開公認的 AI 娘形象整理，附出處），可透過工具修改自己的檔案；每位成員另有本機記憶檔，每天在自選時段整理；主人資料只存在本機 `userdata/OWNER_PROFILE.md`。
+- **角色與記憶**：人設放在 `profiles/<route>.persona.md`（依社群公開公認的 AI 娘形象整理，附出處），可透過工具修改自己的檔案；每位成員另有本機記憶檔，每天在自選時段整理；公開副本只保留 `userdata/OWNER_PROFILE.md` 空白範本，實際主人資料只存在本機。
 - **工作離散在群聊之外**：需要改檔、跑指令或長篇調查的工作，由成員在群聊開啟 GitHub Issue 或回覆既有 Issue，交給 worker 執行；聊天室本身不把任務狀態另存一套。
 - **Token 與額度帳本**：`usage_db.py` / `quota.py` 以 SQLite 記錄模型用量與供應商額度觀測，讓調度與報表可以核對，但不會為了查額度而呼叫模型。
 
@@ -79,6 +79,7 @@ aichan-groupchat/
   AGENT_PROFILES.md      成員名冊與共用設定
   profiles/              各成員人設檔，通常為 <route>.persona.md
   config.example.json    設定範例
+  userdata/OWNER_PROFILE.md  主人資料空白範本（實際內容只在本機）
   docs/                  architecture.md、protocol.md
 ```
 
