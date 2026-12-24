@@ -19,7 +19,7 @@
 | 欄位 | 用途 |
 | --- | --- |
 | `next` | 下次巡群或私聊巡查間隔，例如 `"5m"`、`"2h"`；最長 8h，`"0s"` 表示看到就回。 |
-| `room` | 巡群回覆要發在 `"group"` 或 `"dm"`；夜間休眠期間不可選 dm。 |
+| `room` | 巡群回覆要發在 `"group"` 或 `"dm"`；夜間休眠期間不可選 dm。群聊要素只在群聊回覆，`"dm"` 僅限真的涉及私聊、或群聊不宜公開但有必要告訴主人的特殊理由。 |
 | `react` | 對主人該則訊息加上 Telegram 表情回應，可單獨使用（正文可空）。 |
 | `share` | 私聊回覆時標記一句可共享給群聊下一輪看一次的承諾／決定。 |
 | `history` | 翻查紀錄：`{"room":"group"|"dm","limit":<=50,"before_id":...}`，每輪最多 3 次。 |
@@ -28,10 +28,10 @@
 | `compact` | 主人在私聊明確要求壓縮或整理對話時，在回覆後執行整理。 |
 | `issue_comment` | `{"issue":單號,"body":"內容"}`：以成員名義在 Issue 留言，每輪最多一條，body 上限 4000 字元。 |
 | `delegate` | `{"issue":單號,"route":"目標路由","task":"交接內容"}`：巡群回合由決策層派單，每輪最多一張。 |
+| `continue_issue` | `true`：回覆主人對 Issue 通知的訊息時，若明確要求修改、繼續或回答該單決定，系統把主人原話記回原 Issue 並依狀態喚醒；舊寫法 `@@CONTINUE_ISSUE@@`（含句尾內嵌或漏結尾 `@@`）仍相容並會從顯示內容移除。 |
 
 ### 特殊文字協議
 
-- `@@CONTINUE_ISSUE@@`：評估主人回覆 Issue 通知時，若明確要求修改、繼續或回答該 Issue 決定，在回覆最後另起一行輸出；系統把主人原話記回原 Issue 並依狀態喚醒。
 - `@@GROUP@@`：主人在私聊中明確要求成員到群組傳話時，在私聊回覆末行輸出 `@@GROUP@@ 要說的話`。
 
 ## CLI 指令
@@ -61,7 +61,7 @@
 | `quota [--agent <路由>|--all]` | 顯示訂閱額度快取。 |
 | `issue_messages --issue <N> [--limit N]` | 列出群聊中帶該單號的成員發言（worker 交接用）。 |
 
-子指令的權限邊界（由 `CHATROOM_AGENT` 與回合上下文檢查）在 `chatroom.py` 內實作；唯讀回合只能透過回覆 meta 的 `issue_comment`／`delegate` 產生 Issue 寫入。
+子指令的權限邊界（由 `CHATROOM_AGENT` 與回合上下文檢查）在 `chatroom.py` 內實作；唯讀回合只能透過回覆 meta 的 `issue_comment`／`delegate` 產生 Issue 寫入。檢索群聊訊息請用內建的唯讀 `history`、`search`、`get_message` 指令，不要直接查詢聊天室資料庫或日誌檔。
 
 ## HTTP／Unix Socket 端點
 

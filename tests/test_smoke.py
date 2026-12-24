@@ -26,6 +26,18 @@ class ReplyProtocolTests(unittest.TestCase):
         self.assertEqual(body, "")
         self.assertTrue(reason)
 
+    def test_continue_issue_meta_field(self):
+        data = chatroom.parse_group_reply('收到。\n<meta>{"continue_issue":true}</meta>')
+        self.assertEqual(data["text"], "收到。")
+        self.assertTrue(data["continue_issue"])
+
+    def test_legacy_continue_marker_is_stripped(self):
+        clean, found = chatroom.strip_continue_issue("收到。@@CONTINUE_ISSUE")
+        self.assertEqual(clean, "收到。")
+        self.assertTrue(found)
+        buffer = chatroom.SentenceStreamBuffer()
+        self.assertEqual("".join(buffer.feed_sentences("收到。@@CONTINUE_ISSUE")), "收到。")
+
 
 class GeminiPersonaTests(unittest.TestCase):
     def test_all_gemini_models_share_one_persona(self):
@@ -36,6 +48,26 @@ class GeminiPersonaTests(unittest.TestCase):
         self.assertEqual(chatroom.persona_path("gemini"), chatroom.persona_path("carbon"))
         self.assertEqual(chatroom.chat_persona("hydrogen", note, profiles),
                          chatroom.chat_persona("gemini", note, profiles))
+
+
+class ReplyContextTests(unittest.TestCase):
+    def test_reply_line_includes_parent_excerpt(self):
+        now = chatroom.now_jst()
+        parent = {"id": 1, "created_at": now, "sender": "owner",
+                  "sender_display": "主人", "content": "x" * 100}
+        reply = {"id": 2, "created_at": now, "sender": "claude",
+                 "sender_display": "Claude", "content": "好"}
+        line = chatroom.format_group_line(reply, parent)
+        self.assertIn("回覆 主人：" + "x" * 80 + "…", line)
+
+    def test_missing_nickname_file_is_skipped(self):
+        old = chatroom.NICKNAME_DIR
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                chatroom.NICKNAME_DIR = Path(tmp)
+                self.assertEqual(chatroom.load_nicknames().get("claude"), "claude")
+        finally:
+            chatroom.NICKNAME_DIR = old
 
 
 class ChatroomStorageTests(unittest.TestCase):
