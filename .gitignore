@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+.env
+config.json
+credentials.json
+userdata/
+state/
+*.backup-*
+*.bak-*
+.DS_Store

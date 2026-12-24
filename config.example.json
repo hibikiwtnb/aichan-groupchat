@@ -1,0 +1,20 @@
+{
+  "owner_id": 123456789,
+  "group_chat_id": -1001234567890,
+  "system_token": "123456:replace-with-ops-bot-token",
+  "issue_repo": "your-account/your-issues",
+  "wake_unit": "",
+  "bots": {
+    "claude": {"username": "your_claude_bot", "token": "123456:replace"},
+    "codex": {"username": "your_codex_bot", "token": "123456:replace"},
+    "deepseek": {"username": "your_deepseek_bot", "token": "123456:replace"},
+    "qwen": {"username": "your_qwen_bot", "token": "123456:replace"},
+    "hydrogen": {"username": "your_gemini_bot", "token": "123456:replace"},
+    "neon": {"username": "your_gemini_bot", "token": "123456:replace"},
+    "carbon": {"username": "your_gemini_bot", "token": "123456:replace"}
+  },
+  "chat_session_max_tokens": {},
+  "stream_tool_status_detail": {"group": true, "dm": true},
+  "stream_edit_interval": 1.0,
+  "stream_drain_interval": 0.7
+}
