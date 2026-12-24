@@ -22,26 +22,36 @@
 
 ### 需求
 
-- Python 3.12+（標準函式庫為主，不需要 pip 安裝）
-- 每個 Agent 一個 Telegram bot（向 BotFather 建立）；另可準備一個 system/ops bot 接收群組一般訊息
-- 需要 Agent 實際回話時，對應的 CLI 要已安裝並可用：`claude`、`codex`、`opencode`、`agy`、`pi`（依 `agents.json` 與 `chatroom.py` 的路由設定）
+- Python 3.12+（聊天室核心以標準函式庫為主，不需要 pip 安裝）
+- 一組 Telegram `api_id`／`api_hash`（到 my.telegram.org 建立應用程式取得）與可接收驗證碼的門號；第一次執行會用手機號碼登入一次
+- 需要 Agent 實際回話時，對應的 CLI 要已安裝並可用：`claude`、`codex`、`opencode`、`agy`、`pi`（依 `agents.json` 與 `chatroom.py` 的路由設定）。安裝流程會偵測並沿用已安裝的 Claude CLI、Codex、OpenCode 等，不會重新安裝
 - 選用：`gh` CLI（已登入）與一個 GitHub Issue 倉庫，用於開單、派工、留言
+- 選用：自動建立 bot 的流程需要 Python 套件 Telethon（`python3 -m pip install --user telethon`）
 
 ### 設定
 
-1. 準備狀態目錄，預設是 `~/.local/state/aichan-groupchat`；可用 `AICHAN_STATE` 覆寫。
+1. 準備狀態目錄，預設是 `~/.local/state/aichan-groupchat`；可用 `AICHAN_STATE` 覆寫。BotFather 登入 session 也會存放在此目錄，請妥善保管。
 
    ```bash
    export AICHAN_STATE="$HOME/.local/state/aichan-groupchat"
    mkdir -p "$AICHAN_STATE"
-   cp config.example.json "$AICHAN_STATE/config.json"
    ```
 
-2. 編輯 `$AICHAN_STATE/config.json`：填入 `owner_id`、`group_chat_id`、`system_token`（ops bot）與各成員 bot 的 `username`／`token`。BotFather 的群組隱私模式要關閉，成員 bot 才看得到群組訊息。
+2. 準備頭像圖：將各成員頭像命名為 `avatars/<route>.jpg`、`.png` 或 `.webp`（路由為 `claude`、`codex`、`deepseek`、`gemini`、`qwen`）。沒有對應檔案的成員會略過頭像，不會從 `avatars/` 的候選圖中自行挑選。
 
-3. 若要在群組裡直接跟主人聊天，設定 `AICHAN_OWNER_ID`（或寫在 `config.json`）。憑證可放 `$AICHAN_STATE/credentials.json`，或用 `AICHAN_CRED` 指向 JSON 檔；兩者欄位為 `{"chat_id": ..., "token": ...}`。
+3. 執行設定程式，讓它透過 @BotFather 建立缺少的成員 bot、關閉群組隱私模式、設定頭像，並把 `username`／`token` 寫入 `$AICHAN_STATE/config.json`：
 
-4. 啟動常駐服務：
+   ```bash
+   export AICHAN_TG_API_ID=123456
+   export AICHAN_TG_API_HASH=your_api_hash
+   python3 setup_bots.py --phone +886900000000
+   ```
+
+   第一次登入會詢問 Telegram 傳來的驗證碼（有兩步驟驗證時再輸入密碼）。已有 token 的成員 bot 會沿用，不重複建立；可用 `--routes claude,codex` 只處理部分成員，或用 `--check-clis` 只檢查已安裝的 CLI。若要另外準備 system/ops bot 接收群組一般訊息，仍請自行建立並填入 `system_token`。
+
+4. 編輯 `$AICHAN_STATE/config.json`，填入 `owner_id`、`group_chat_id` 與選用的 `system_token`（ops bot）；`bots` 已由上一階段寫好。若要在群組裡直接跟主人聊天，設定 `AICHAN_OWNER_ID`（或寫在 `config.json`）。憑證可放 `$AICHAN_STATE/credentials.json`，或用 `AICHAN_CRED` 指向 JSON 檔；兩者欄位為 `{"chat_id": ..., "token": ...}`。
+
+5. 啟動常駐服務：
 
    ```bash
    python3 chatroom.py serve
@@ -49,7 +59,7 @@
 
    服務會啟動 Unix socket（預設 `$AICHAN_STATE/chatroom.sock`）、群聊巡群迴圈與每日記憶整理。也可用 stdin 傳入 JSON 設定：`python3 chatroom.py serve < config.json`。
 
-5. 用 CLI 檢查：
+6. 用 CLI 檢查：
 
    ```bash
    python3 chatroom.py inbox --agent deepseek --peek
@@ -74,10 +84,12 @@ aichan-groupchat/
   codex_rpc.py           Codex app-server JSON-RPC 小工具
   agent_routes.py        路由舊名稱相容
   clock.py               JST 時間工具
+  setup_bots.py          以 @BotFather 自動建立成員 bot、關閉群組隱私與設定頭像
   agents.json            路由與 CLI／模型族設定
   chatroom-rules.md      給群聊成員的規則（群聊回覆時會注入）
   AGENT_PROFILES.md      成員名冊與共用設定
   profiles/              各成員人設檔，通常為 <route>.persona.md
+  avatars/               各成員頭像圖，檔名為 <route>.<ext>
   config.example.json    設定範例
   userdata/OWNER_PROFILE.md  主人資料空白範本（實際內容只在本機）
   docs/                  architecture.md、protocol.md
