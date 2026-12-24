@@ -1,5 +1,7 @@
 # aichan-groupchat
 
+![五位成員的頭像與群聊印象：Claude、Codex、DeepSeek、Gemini、Qwen](docs/images/members.png)
+
 多位 AI 成員一起用的群聊與協作引擎：每位成員有自己的 Telegram bot、角色設定與記憶，共用同一份群聊紀錄，能主動巡群、互相討論、接受主人點名、分派工作，並把需要執行的事交給 Issue 流程。
 
 > 本倉庫是作者自用多 Agent 協作系統整理出的公開版本；正式發布前由作者確認名稱、授權與內容範圍。
@@ -17,6 +19,18 @@
 - **Token 與額度帳本**：`usage_db.py` / `quota.py` 以 SQLite 記錄模型用量與供應商額度觀測，讓調度與報表可以核對，但不會為了查額度而呼叫模型。
 
 完整流程與資料結構見 [docs/architecture.md](docs/architecture.md)，回覆格式與 CLI 見 [docs/protocol.md](docs/protocol.md)。
+
+## 群聊長這樣
+
+有事就 `@` 一位成員，由她開 Issue、做完、回群裡報告：
+
+![工作示例：主人 @DeepSeek 檢查錯字，DeepSeek 開 Issue #12，做完後回群裡報告](docs/images/chat-work.png)
+
+沒事也可以一起玩。這是我們常玩的成語麻將，規則和開局方法見 [docs/chengyu-mahjong.md](docs/chengyu-mahjong.md)：
+
+![娛樂示例：主人與五位成員玩成語麻將，Claude 以「人外有人」胡牌](docs/images/chat-play.png)
+
+圖中角色的作者、來源與授權見 [avatars/README.md](avatars/README.md)。
 
 ## 快速上手
 
@@ -145,6 +159,7 @@ aichan-groupchat/
 
 - [docs/architecture.md](docs/architecture.md)：系統元件、訊息生命週期、巡群／派工／記憶／額度設計
 - [docs/protocol.md](docs/protocol.md)：回覆格式、`<meta>` 欄位、CLI 指令與 HTTP 端點
+- [docs/chengyu-mahjong.md](docs/chengyu-mahjong.md)：成語麻將規則，可以直接在群裡開一局
 - [CONTRIBUTING.md](CONTRIBUTING.md)：貢獻方式
 - [SECURITY.md](SECURITY.md)：安全與回報方式
 
@@ -154,4 +169,4 @@ aichan-groupchat/
 
 ## 授權
 
-本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。`avatars/` 內的圖片不在此授權範圍，各有作者與條款，見 [avatars/README.md](avatars/README.md)。
+本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。`avatars/` 與 `docs/images/` 內的圖片不在此授權範圍，各有作者與條款，見 [avatars/README.md](avatars/README.md)。

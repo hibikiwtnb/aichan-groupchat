@@ -22,3 +22,4 @@
 
 - ZipZipPipe 的[授權聲明](https://www.bilibili.com/opus/1284684173523550211)以 CC BY-NC-SA 4.0 為準，禁止商業使用，但只點名「大肥魚形象」（即 DeepSeek 的鯨魚娘）。其他角色沒有另外註明，這裡一併按 CC BY-NC-SA 4.0 的條件使用：署名、非商用、以相同條款分享。
 - 商業用途請換成自己有權使用的圖片；以相同檔名覆蓋即可。
+- `docs/images/` 的說明圖使用了上述 claude、codex、deepseek、gemini、qwen 頭像，出處與使用條件和這裡相同，同樣不可商用。
