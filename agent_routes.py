@@ -1,6 +1,11 @@
 """Compatibility at boundaries that still carry legacy route IDs."""
 
-ROUTE_ALIASES = {"opencode": "deepseek"}
+ROUTE_ALIASES = {
+    "opencode": "deepseek",
+    "hydrogen": "gemini",
+    "neon": "gemini",
+    "carbon": "gemini",
+}
 
 
 def canonical_route(route):

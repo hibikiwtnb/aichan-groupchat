@@ -21,7 +21,7 @@ CLAUDE_URL = "https://api.anthropic.com/api/oauth/usage"
 from agent_routes import canonical_route, canonical_route_keys
 
 GO_URL = "https://opencode.ai/zen/go/v1/usage"
-QUOTA_AGENTS = ("claude", "codex", "gemini", "hydrogen", "neon", "carbon", "deepseek")
+QUOTA_AGENTS = ("claude", "codex", "gemini", "deepseek")
 CACHE_SECONDS = 600
 # A failed read (HTTP 429 included) pauses that route's queries: Retry-After when the provider
 # sends one, otherwise 300 s doubling per consecutive failure up to one hour.
@@ -109,40 +109,6 @@ def agent_config(agent):
 def cli_for(agent):
     config = agent_config(agent)
     return config.get("cli", agent)
-
-
-AUTO_FAMILY_TIERS = {
-    "simple": ("hydrogen", "neon", "carbon"),
-    "medium": ("neon", "hydrogen", "carbon"),
-    "complex": ("carbon", "neon", "hydrogen"),
-}
-
-
-def issue_complexity(issue):
-    """A small, explainable complexity hint for the general Gemini route.
-
-    Flagship work and very long Issue contexts get the high tier; focus work and
-    medium contexts get Neon; everything else stays on Hydrogen.
-    """
-    if not issue:
-        return "simple"
-    labels = {x.get("name") for x in issue.get("labels", []) if isinstance(x, dict)}
-    if labels & {"flagship", "legal"}:
-        return "complex"
-    text = "\n".join([issue.get("title") or "", issue.get("body") or "",
-                      *(c.get("body") or "" for c in issue.get("comments") or [])])
-    size = len(text.encode("utf-8"))
-    if size >= 60000:
-        return "complex"
-    if size >= 18000 or "focus" in labels:
-        return "medium"
-    return "simple"
-
-
-def auto_families(config, issue):
-    table = config.get("auto_families") or {}
-    families = table.get(issue_complexity(issue)) or table.get("medium")
-    return list(families or config.get("model_families") or ())
 
 
 def latest_agy_model(catalog, families):
@@ -372,26 +338,17 @@ def fetch(agent, cache=None, now=None, issue=None):
     config = agent_config(agent)
     cli = config.get("cli", agent)
     if cli == "agy":
-        auto = bool(config.get("auto_families"))
-        families = auto_families(config, issue) if auto else config.get("model_families")
+        families = config.get("model_families")
         if not families:
             raise ValueError("An agy route must specify its model family")
         native = agy_catalog_usage(cache if cache is not None else {}, time.time() if now is None else now)
         data = {"command": {"data": {"groups": native["groups"]}}}
-        candidates = []
         for family in families:
             try:
                 model = latest_agy_model(native["models"], [family])
-                entry = normalize("agy", data, model)
+                return normalize("agy", data, model)
             except ValueError:
-                if auto:
-                    continue
-                raise
-            if not auto or (entry["status"] == "ready" and entry["remaining_percent"] > 0):
-                return entry
-            candidates.append(entry)
-        if candidates:
-            return candidates[0]
+                continue
         raise ValueError("No available model in the requested Gemini family")
     if cli == "pi":
         base_url, model_id, api_key = _pi_endpoint()
@@ -456,14 +413,6 @@ def _get(agent, state, now=None, refresh=False, issue=None):
     if refresh:
         cache.pop("_agy", None)
     previous = cache.get(agent, {})
-    config = agent_config(agent)
-    if config.get("auto_families") and issue is not None:
-        # The general Gemini route can change model per Task complexity. Do not reuse a
-        # cached entry from another tier; the native catalog itself stays cached.
-        desired = auto_families(config, issue)
-        cached_family = next((f for f in desired if f in (previous.get("model") or "").lower()), "")
-        if not cached_family or cached_family != desired[:1][0]:
-            previous = {}
     # A backoff pause holds even against refresh=True; it is the point of the pause.
     if previous and now < previous.get("retry_at", 0):
         return previous

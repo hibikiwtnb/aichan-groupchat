@@ -10,12 +10,10 @@
 - codex：profiles/codex.persona.md
 - deepseek：profiles/deepseek.persona.md
 - qwen：profiles/qwen.persona.md
-- hydrogen：profiles/hydrogen.persona.md
-- neon：profiles/neon.persona.md
-- carbon：profiles/carbon.persona.md
 - gemini：profiles/gemini.persona.md
 
 ## 備註
 
-- `agents.json` 決定各路由使用的 CLI／模型族；`chatroom.py` 內建路由與 CLI 對應。
+- `agents.json` 決定各路由使用的 CLI 與模型設定；`chatroom.py` 內建路由與 CLI 對應。
+- 所有 Gemini 模型共用 `profiles/gemini.persona.md` 與同一個 `gemini` 成員身分，不區分模型等級；舊的 `hydrogen`、`neon`、`carbon` 路由名稱只作為相容別名。
 - 範例人設只示範格式與分工，請替換成自己的設定。

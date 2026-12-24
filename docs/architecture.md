@@ -36,7 +36,7 @@ flowchart LR
 
 ### 路由與身分
 
-`ROUTE_LABELS` 目前有：`codex`、`claude`、`hydrogen`、`neon`、`carbon`、`deepseek`、`qwen`、`gemini`。  
+`ROUTE_LABELS` 目前有：`codex`、`claude`、`gemini`、`deepseek`、`qwen`。所有 Gemini 模型共用同一個 `gemini` 路由、bot 與 `profiles/gemini.persona.md` 人設，不區分模型等級；舊的 `hydrogen`、`neon`、`carbon` 名稱作為相容別名正規化為 `gemini`。
 `AGENT_CLI` 定義各路由用哪個 CLI：
 
 | 路由 | CLI | 說明 |
@@ -44,10 +44,10 @@ flowchart LR
 | `claude` | `claude` | Claude Code CLI |
 | `codex` | `codex` | Codex CLI（預設讀 `~/.codex/config.toml`） |
 | `deepseek` | `opencode` | OpenCode CLI |
-| `hydrogen` / `neon` / `carbon` / `gemini` | `agy` | Antigravity CLI 的不同模型家族設定 |
+| `gemini` | `agy` | Antigravity CLI；所有 Gemini 模型共用同一身分與人設 |
 | `qwen` | `pi` | Pi CLI（本機或自訂 provider） |
 
-`agents.json` 提供各路由的 CLI、模型族與自動選族設定；`quota.py` 讀取對應供應商的原生額度。
+`agents.json` 提供各路由的 CLI 與模型設定；`quota.py` 讀取對應供應商的原生額度。
 
 ## 資料模型
 

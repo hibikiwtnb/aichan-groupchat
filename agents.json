@@ -2,9 +2,6 @@
   {"id": "deepseek", "cli": "opencode", "min_available_mb": 1024, "context_tokens": 1000000},
   {"id": "codex", "min_available_mb": 1024, "context_tokens": 475000},
   {"id": "claude", "min_available_mb": 1024, "context_tokens": 1000000},
-  {"id": "gemini", "cli": "agy", "auto_families": {"simple": ["hydrogen", "neon", "carbon"], "medium": ["neon", "hydrogen", "carbon"], "complex": ["carbon", "neon", "hydrogen"]}, "min_available_mb": 1024, "context_tokens": 1048576},
-  {"id": "hydrogen", "cli": "agy", "model_families": ["hydrogen"], "explicit_only": true, "min_available_mb": 1024, "context_tokens": 1048576},
-  {"id": "neon", "cli": "agy", "model_families": ["neon"], "explicit_only": true, "min_available_mb": 1024, "context_tokens": 1048576},
-  {"id": "carbon", "cli": "agy", "model_families": ["carbon"], "explicit_only": true, "min_available_mb": 1024, "context_tokens": 1048576},
+  {"id": "gemini", "cli": "agy", "model_families": ["hydrogen"], "min_available_mb": 1024, "context_tokens": 1048576},
   {"id": "qwen", "cli": "pi", "min_available_mb": 512, "max_auto_input_tokens": 40000, "context_tokens": 131072}
 ]

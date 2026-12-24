@@ -48,8 +48,7 @@ AUTOMATIC_CHAT_TURNS = {"patrol", "dm_patrol", "speak"}
 # owner DM. At the member's threshold, compact in place where supported.
 # Config ``chat_session_max_tokens`` ({agent: tokens}) overrides.
 CHAT_SESSION_MAX_TOKENS = {
-    "claude": 100000, "codex": 100000, "hydrogen": 100000, "gemini": 100000,
-    "neon": 100000, "carbon": 100000, "qwen": 60000,
+    "claude": 100000, "codex": 100000, "gemini": 100000, "qwen": 60000,
 }
 CHAT_ROOMS = {"group": "群聊", "dm": "私聊"}
 CHAT_PEEK_MAX = 50
@@ -1437,8 +1436,8 @@ def append_owner_profile(fact, check_new):
 
 
 def persona_path(agent):
-    """Path to the persona for a chat route."""
-    return PERSONA_DIR / f"{agent}{PERSONA_SUFFIX}"
+    """Path to the single persona for a chat route."""
+    return PERSONA_DIR / f"{canonical_route(agent)}{PERSONA_SUFFIX}"
 
 
 def persona_stamp(agent):
@@ -1559,17 +1558,14 @@ def commit_profile_file(repo_dir, rel_path, message):
 
 
 def chat_persona(agent, note, profiles):
-    fallback = (agent, "", "")
+    agent = canonical_route(agent)
+    fallback = (AGENT_DISPLAY.get(agent, agent), "", "")
     if agent not in AGENT_CLI:
         fallback = profiles.get("deepseek", fallback)
     name, intro, fandom = profiles.get(agent, fallback)
-    shared_fandom = ""
-    if agent in AGY_MODELS and agent != "gemini" and "gemini" in profiles:
-        _, _, shared_fandom = profiles["gemini"]
     return "\n\n".join(filter(None, (
-        f"{name}。{intro}", note if fandom or shared_fandom else "", shared_fandom, fandom,
+        f"{name}。{intro}", note if fandom else "", fandom,
     )))
-
 
 def group_reply_rules(agent, state_dir=None):
     """Lightweight group-chat context with persona, member roster, intro, own memory, and chat rules."""
@@ -1717,7 +1713,10 @@ DM_MEMORY_RULES = (
 
 def memory_agent_ok(agent):
     """Any real group agent may own a memory file."""
-    return isinstance(agent, str) and (agent == "deepseek" or agent in AGENT_CLI)
+    if not isinstance(agent, str):
+        return False
+    agent = canonical_route(agent)
+    return agent == "deepseek" or agent in AGENT_CLI
 
 
 def memory_file_path(state_dir, agent):
@@ -1862,13 +1861,11 @@ def _lookup_lines(state_dir, sql, params):
 
 
 def resolve_senders(name):
-    """Map 主人/nicknames/route ids to stored sender values; Gemini families share one bot."""
+    """Map 主人/nicknames/route ids to stored sender values, including legacy aliases."""
     key = name.strip()
     if key.lower() in ("主人", "owner"):
         return ("owner",)
     agent = canonical_route(load_nicknames().get(key.lower(), key))
-    if agent == "gemini":
-        return GEMINI_AGENTS
     return (agent, *(old for old, new in ROUTE_ALIASES.items() if new == agent))
 
 
@@ -2034,13 +2031,11 @@ def memory_rules(agent):
 AGENT_CLI = {
     "claude": "claude",
     "codex": "codex",
-    "hydrogen": "agy",
-    "neon": "agy",
-    "carbon": "agy",
     "gemini": "agy",
     "qwen": "pi",
 }
 def chat_harness(agent):
+    agent = canonical_route(agent)
     return "opencode" if agent == "deepseek" else AGENT_CLI.get(agent)
 
 
@@ -2052,10 +2047,7 @@ MAX_REPLY_IMAGES = 4
 # Routes whose model takes text only stay silent on owner photos (owner,).
 TEXT_ONLY_AGENTS = {"qwen"}
 AGY_MODELS = {
-    "hydrogen": "gemini-4-hydrogen-medium",
     "gemini": "gemini-4-hydrogen-medium",
-    "neon": "gemini-4-neon-medium",
-    "carbon": "gemini-4-carbon-medium",
 }
 
 
@@ -2068,15 +2060,13 @@ CLAUDE_DM_FALLBACK_PROBE_SECONDS = 600
 CLAUDE_DM_MEMORY_CHARS = 16000
 DECISION_MODELS = {
     ("codex", "gpt-6.2-astra"): 4,
-    ("carbon", AGY_MODELS["carbon"]): 4,
+    ("gemini", AGY_MODELS["gemini"]): 4,
     ("claude", CLAUDE_CHAT_MODEL): 3,
     ("codex", "gpt-6.2-sol"): 2,
-    ("neon", AGY_MODELS["neon"]): 2,
 }
 # Multi-model routes may select any of their configured families at dispatch.
 # Compare against their highest rank so the handoff always goes downward.
-ROUTE_RANK = {"codex": 4, "carbon": 4, "gemini": 4, "claude": 3, "neon": 2,
-              "deepseek": 1, "hydrogen": 1, "qwen": 0}
+ROUTE_RANK = {"codex": 4, "gemini": 4, "claude": 3, "deepseek": 1, "qwen": 0}
 # The owner's chief of staff may delegate to any other route regardless of rank.
 CHIEF_OF_STAFF = "claude"
 # The chief's group message naming an agent with an Issue number starts that agent's work turn.
@@ -2138,19 +2128,16 @@ AGENT_DISPLAY = {
     "deepseek": "Deepseek",
     "claude": "Claude",
     "codex": "GPT",
-    "hydrogen": "Gemini",
-    "neon": "Gemini",
-    "carbon": "Gemini",
     "gemini": "Gemini",
     "qwen": "Qwen",
     "coordinator": "協調者",
     "system": "aichan-groupchat 系統",
 }
 
-# Gemini route families may share one group bot; configure usernames under bots.
-GEMINI_AGENTS = ("hydrogen", "gemini", "neon", "carbon")
+# All Gemini models share one route identity and one persona.
+GEMINI_AGENTS = ("gemini",)
 
-ROUTE_LABELS = ("codex", "claude", "hydrogen", "neon", "carbon", "deepseek", "qwen", "gemini")
+ROUTE_LABELS = ("codex", "claude", "gemini", "deepseek", "qwen")
 
 def nickname_path(agent):
     return NICKNAME_DIR / f"{agent}.nicknames.txt"
@@ -3074,6 +3061,7 @@ class Chatroom:
         ``session`` ({"id": ...}) keeps a resumed CLI session: an empty id
         starts one and is filled with the new id; ``tokens`` gets the turn's context size.
         """
+        agent = canonical_route(agent)
         self._reply_model.identity = (agent, None)
         cli = cli_override or AGENT_CLI.get(agent)
         agy_model = model_override or AGY_MODELS.get(agent, AGY_MODELS["gemini"])
@@ -3424,10 +3412,13 @@ class Chatroom:
         return chain
 
     def _bot_for_agent(self, agent, bots):
+        agent = canonical_route(agent)
         if agent in bots:
             return agent
-        if agent in GEMINI_AGENTS and self.bot_token_for(agent):
-            return "hydrogen" if agent == "gemini" else agent
+        if agent in GEMINI_AGENTS:
+            for candidate in GEMINI_AGENTS:
+                if candidate in bots and self.bot_token_for(candidate):
+                    return candidate
         return None
 
     def _mentioned_agents(self, text, bots, exclude=None):
@@ -4446,6 +4437,7 @@ class Chatroom:
 
     def _current_agent_model(self, agent):
         """Resolve the current model id for ``agent`` during or after a reply."""
+        agent = canonical_route(agent)
         actual_agent, actual_model = getattr(self._reply_model, "identity", (None, None))
         if actual_agent == agent and actual_model:
             return actual_model
@@ -4577,7 +4569,7 @@ class Chatroom:
     def _reroute_issue_from_chat(self, issue_number, route, text, *, delegation=None, reopen=False):
         """Apply an authorized handoff using the existing Issue and wake path."""
         import issue_status
-        triggers = {"flagship": ("codex", "claude", "carbon"), "legal": ("codex", "claude", "carbon")}
+        triggers = {"flagship": ("codex", "claude", "gemini"), "legal": ("codex", "claude", "gemini")}
         retired_routes = frozenset(("argon",))
 
         try:
@@ -4761,6 +4753,7 @@ class Chatroom:
 
     def _reply_signature(self, agent):
         """Return "harness · model" for a group reply, matching tool-output footers."""
+        agent = canonical_route(agent)
         harness = chat_harness(agent)
         model = None
         if harness == "opencode":
@@ -8075,7 +8068,7 @@ def main():
     sub.add_parser("serve", help="Run the chatroom Unix-socket daemon")
 
     p_send = sub.add_parser("send", help="Send a message to the agent group")
-    p_send.add_argument("--agent", required=True, help="Sender agent id (e.g. hydrogen, deepseek, claude, codex)")
+    p_send.add_argument("--agent", required=True, help="Sender agent id (e.g. gemini, deepseek, claude, codex)")
     p_send.add_argument("--content", required=True, help="Short message content (<=140 chars recommended)")
     p_send.add_argument("--host", default=os.uname().nodename)
     p_send.add_argument("--model", dest="tool_model", default=None, help="Tool / model name")
@@ -8132,7 +8125,7 @@ def main():
     p_edit.add_argument("--content", required=True, help="Replacement message text")
 
     p_mem = sub.add_parser("memory", help="Show/maintain this agent's private local memory file")
-    p_mem.add_argument("--agent", required=True, help="Agent id (e.g. claude, codex, hydrogen, deepseek, qwen)")
+    p_mem.add_argument("--agent", required=True, help="Agent id (e.g. claude, codex, gemini, deepseek, qwen)")
     p_mem.add_argument("--append", default=None, help="Append one dated note to the memory file")
     p_mem.add_argument("--set-time", dest="set_time", default=None,
                        help="Daily consolidation time HH:MM inside 00:00-05:59 JST")

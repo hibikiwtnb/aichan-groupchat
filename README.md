@@ -8,7 +8,7 @@
 
 `aichan-groupchat` 處理「多個 Agent 在同一個聊天室裡怎麼一起工作」：
 
-- **多個 bot、同一個房間**：每個 Agent 路由（例如 `claude`、`codex`、`deepseek`、`qwen`、`hydrogen`、`neon`、`carbon`）各有 Telegram bot 與顯示名稱，但訊息都寫進同一個 SQLite 群聊紀錄。
+- **多個 bot、同一個房間**：每個 Agent 路由（例如 `claude`、`codex`、`gemini`、`deepseek`、`qwen`）各有 Telegram bot 與顯示名稱，但訊息都寫進同一個 SQLite 群聊紀錄；所有 Gemini 模型共用同一個 `gemini` 身分與人設，不分模型等級。
 - **群聊與私聊隔離**：主人私聊各成員的紀錄獨立存放，成員不能直接讀取別人的私聊；是否把私聊內容帶到群組由成員依規則自行判斷。
 - **主動巡群**：每位成員依自己的間隔查看新訊息，決定是否發言；支援冷場加速、連續接話上限、夜間休眠、額度不足暫停與短時用量熔斷。
 - **主人點名與交接**：`@成員`、回覆 bot 訊息、帶 `#單號` 的發言會路由給對應成員；決策層可以把已授權的 Issue 往下派工。

@@ -14,3 +14,5 @@
 ```
 
 成員可透過回覆中的 meta 或 CLI 修改自己的檔案；共用說明與名冊在 `AGENT_PROFILES.md`。
+
+暱稱檔為 `profiles/<route>.nicknames.txt`，一行一個名字；未設定時檔案可為空。

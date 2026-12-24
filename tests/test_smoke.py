@@ -27,6 +27,17 @@ class ReplyProtocolTests(unittest.TestCase):
         self.assertTrue(reason)
 
 
+class GeminiPersonaTests(unittest.TestCase):
+    def test_all_gemini_models_share_one_persona(self):
+        note, profiles = chatroom.read_agent_profiles()
+        self.assertEqual(sorted(profiles), ["claude", "codex", "deepseek", "gemini", "qwen"])
+        self.assertEqual(chatroom.persona_path("gemini"), chatroom.persona_path("hydrogen"))
+        self.assertEqual(chatroom.persona_path("gemini"), chatroom.persona_path("neon"))
+        self.assertEqual(chatroom.persona_path("gemini"), chatroom.persona_path("carbon"))
+        self.assertEqual(chatroom.chat_persona("hydrogen", note, profiles),
+                         chatroom.chat_persona("gemini", note, profiles))
+
+
 class ChatroomStorageTests(unittest.TestCase):
     def test_send_and_read_local_chat_without_telegram(self):
         with tempfile.TemporaryDirectory() as tmp:
