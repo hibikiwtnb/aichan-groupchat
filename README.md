@@ -95,4 +95,4 @@ aichan-groupchat/
 
 ## 授權
 
-目前暫以 MIT License 釋出，最終授權由作者於發布前確認；見 [LICENSE](LICENSE)。
+本專案以 GNU Affero General Public License v3.0（AGPL-3.0）釋出；見 [LICENSE](LICENSE)。
