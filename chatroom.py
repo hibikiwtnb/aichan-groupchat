@@ -746,6 +746,21 @@ def sanitize_tool_detail(text):
     return _PHONE_CANDIDATE_RE.sub(_mask_phone, masked)
 
 
+def format_thinking_status(text, *, show_detail=True, limit=TOOL_STATUS_DETAIL_LIMIT):
+    """Build a short status line for model thinking before ``say`` starts streaming (#990)."""
+    if not show_detail:
+        return "[思考] 思考中…"
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    parts = [p.strip() for p in re.split(r"[\r\n。！？!?]+", raw) if p.strip()]
+    latest = parts[-1] if parts else raw
+    cleaned = sanitize_tool_detail(latest)
+    if len(cleaned) < 4:
+        return ""
+    return f"[思考] {_summary_clip(cleaned, limit)}"
+
+
 def format_tool_status(tool_name, args=None, *, show_detail=True, step=0, limit=TOOL_STATUS_DETAIL_LIMIT):
     """Build a short status line for a tool call before ``say`` starts streaming."""
     tool = str(tool_name or "tool").strip()
@@ -834,6 +849,7 @@ class StreamReplyEditor:
         self.finalized = False
         self._tool_step = 0
         self._pending_status = None
+        self._thinking_buf = ""
         self._queue = collections.deque()
         self.edit_log = []
         self._suppressed = False
@@ -862,9 +878,26 @@ class StreamReplyEditor:
             if self._suppressed or not self._allow_tool_status or self._say_started or self._queue:
                 return
             self._tool_step += 1
+            self._thinking_buf = ""
             self._pending_status = format_tool_status(
                 tool_name, args, show_detail=self._show_tool_detail, step=self._tool_step,
             )
+            self._maybe_flush_locked()
+
+    def feed_thinking(self, text):
+        """Show a short thinking snippet while the model reasons before tool/say (#990)."""
+        if not text:
+            return
+        with self._lock:
+            if self._suppressed or not self._allow_tool_status or self._say_started or self._queue:
+                return
+            self._thinking_buf = (self._thinking_buf + str(text))[-400:]
+            status = format_thinking_status(
+                self._thinking_buf, show_detail=self._show_tool_detail,
+            )
+            if not status:
+                return
+            self._pending_status = status
             self._maybe_flush_locked()
 
     def release(self, text):
@@ -887,6 +920,7 @@ class StreamReplyEditor:
                 pieces.append(tail)
             self._queue.extend(pieces)
             self._pending_status = None
+            self._thinking_buf = ""
             self._cancel_timer_locked()
 
     def reset_for_rethink(self):
@@ -901,6 +935,7 @@ class StreamReplyEditor:
             self._say_started = False
             self._tool_step = 0
             self._pending_status = None
+            self._thinking_buf = ""
             self._suppressed = False
 
     def pause_timer(self):
@@ -914,6 +949,7 @@ class StreamReplyEditor:
             self._suppressed = True
             self._queue.clear()
             self._pending_status = None
+            self._thinking_buf = ""
             self._cancel_timer_locked()
 
     def _record_edit_locked(self, display, done_at, *, final=False):
@@ -1185,7 +1221,7 @@ class StreamReplyEditor:
 
 
 class CliStreamAdapter:
-    """Extract live tool-call events from any supported CLI stdout stream.
+    """Extract live tool-call and thinking events from any supported CLI stdout stream.
 
     Model text is not streamed; the final body is released after the run (``release``).
     """
@@ -1195,8 +1231,31 @@ class CliStreamAdapter:
         self.sink = sink
         self._line_buf = ""
 
+    def _emit_thinking(self, text):
+        if text and hasattr(self.sink, "feed_thinking"):
+            self.sink.feed_thinking(text)
+
+    @staticmethod
+    def _codex_reasoning_text(item):
+        if not isinstance(item, dict):
+            return ""
+        if item.get("text"):
+            return str(item["text"])
+        parts = []
+        for key in ("summary", "content"):
+            val = item.get(key)
+            if isinstance(val, str) and val.strip():
+                parts.append(val)
+            elif isinstance(val, list):
+                for entry in val:
+                    if isinstance(entry, str) and entry.strip():
+                        parts.append(entry)
+                    elif isinstance(entry, dict) and entry.get("text"):
+                        parts.append(str(entry["text"]))
+        return "\n".join(parts)
+
     def feed(self, chunk):
-        if not chunk or self.sink is None or self.cli == "pi":
+        if not chunk or self.sink is None:
             return
         self._line_buf += chunk
         while "\n" in self._line_buf:
@@ -1214,13 +1273,23 @@ class CliStreamAdapter:
         if not isinstance(ev, dict):
             return
         if self.cli == "claude":
+            if ev.get("type") == "stream_event":
+                delta = (ev.get("event") or {}).get("delta") or {}
+                if delta.get("type") == "thinking_delta":
+                    self._emit_thinking(delta.get("thinking") or "")
+                return
             if ev.get("type") != "assistant":
                 return
             content = (ev.get("message") or {}).get("content") or []
             if isinstance(content, list):
                 for part in content:
-                    if isinstance(part, dict) and part.get("type") == "tool_use":
+                    if not isinstance(part, dict):
+                        continue
+                    ptype = part.get("type")
+                    if ptype == "tool_use":
                         self.sink.feed_tool(part.get("name"), part.get("input"))
+                    elif ptype == "thinking":
+                        self._emit_thinking(part.get("thinking") or "")
         elif self.cli == "agy":
             if ev.get("event") != "step_update":
                 return
@@ -1230,18 +1299,48 @@ class CliStreamAdapter:
                 self.sink.feed_tool(su.get("tool_name") or info.get("name"), info.get("parameters"))
         elif self.cli == "codex":
             method = ev.get("method") or ev.get("type")
-            if method in ("item/started", "item.started"):
+            if method in ("item/reasoning/summaryTextDelta", "item/reasoning/textDelta"):
+                self._emit_thinking((ev.get("params") or {}).get("delta") or "")
+                return
+            if method in ("item/started", "item.started", "item/updated", "item.updated",
+                          "item/completed", "item.completed"):
                 item = (ev.get("params") or {}).get("item") or ev.get("item") or {}
-                if isinstance(item, dict):
-                    itype = str(item.get("type") or "")
-                    if any(w in itype.lower() for w in ("command", "tool", "mcp", "search", "edit", "file")):
-                        self.sink.feed_tool(itype, item)
+                if not isinstance(item, dict):
+                    return
+                itype = str(item.get("type") or "")
+                if itype.lower() == "reasoning":
+                    self._emit_thinking(self._codex_reasoning_text(item))
+                elif method in ("item/started", "item.started") and any(
+                        w in itype.lower() for w in ("command", "tool", "mcp", "search", "edit", "file")):
+                    self.sink.feed_tool(itype, item)
         elif self.cli == "opencode":
-            if ev.get("type") == "tool_use":
-                part = ev.get("part")
-                if isinstance(part, dict):
-                    state = part.get("state") if isinstance(part.get("state"), dict) else {}
-                    self.sink.feed_tool(part.get("tool"), state.get("input"))
+            etype = ev.get("type")
+            part = ev.get("part")
+            if not isinstance(part, dict):
+                return
+            if etype == "tool_use":
+                state = part.get("state") if isinstance(part.get("state"), dict) else {}
+                self.sink.feed_tool(part.get("tool"), state.get("input"))
+            elif etype == "reasoning":
+                self._emit_thinking(part.get("text") or part.get("thinking") or "")
+        elif self.cli == "pi":
+            etype = ev.get("type")
+            if etype == "message_update":
+                ame = ev.get("assistantMessageEvent") or {}
+                if isinstance(ame, dict) and ame.get("type") == "thinking_delta":
+                    self._emit_thinking(ame.get("delta") or "")
+            elif etype == "tool_execution_start":
+                self.sink.feed_tool(ev.get("toolName"), ev.get("args"))
+            elif etype == "message_end":
+                msg = ev.get("message") or {}
+                if isinstance(msg, dict) and msg.get("role") == "assistant":
+                    for part in msg.get("content") or []:
+                        if not isinstance(part, dict):
+                            continue
+                        if part.get("type") == "thinking":
+                            self._emit_thinking(part.get("thinking") or "")
+                        elif part.get("type") == "toolCall":
+                            self.sink.feed_tool(part.get("name"), part.get("arguments"))
 
 
 TELEGRAM_REACTION_EMOJIS = (
@@ -3038,7 +3137,7 @@ class Chatroom:
                 cwd = self.state / "chatroom-chat"
                 # DeepSeek V4.1 Flash accepts image input; attach owner photos.
                 cmd = [opencode_bin, "run", "--agent", GROUP_REPLY_AGENT, "--title", "aichan-groupchat group reply",
-                       *(["--format", "json"] if structured else []),
+                       *(["--format", "json", "--thinking"] if structured else []),
                        *(f"--file={path}" for path in image_paths(prompt))]
                 # Group replies may read local files and search the web; everything
                 # else stays denied unless the owner's own account triggered the reply.
@@ -3164,7 +3263,8 @@ class Chatroom:
         if cli == "claude":
             cmd = [
                 "claude", "-p", prompt, "--model", CLAUDE_CHAT_MODEL, "--output-format", "stream-json",
-                "--verbose", "--max-budget-usd", str(max_budget_usd),
+                "--verbose", "--thinking-display", "summarized", "--include-partial-messages",
+                "--max-budget-usd", str(max_budget_usd),
             ]
             if session is not None:
                 cmd += ["--resume" if resume else "--session-id", session["id"]]
@@ -3202,6 +3302,7 @@ class Chatroom:
             model = _config_value(Path.home() / ".codex/config.toml", r'^model\s*=\s*"([^"]+)"')
             cmd = [
                 "codex", "--disable", "multi_agent", "--disable", "multi_agent_v2", "-a", "never", "--search",
+                "-c", 'model_reasoning_summary="concise"',
                 "exec", "-s", "danger-full-access" if allow_exec else "read-only",
                 "-C", str(scratch), "--skip-git-repo-check", "--json",
                 *(["--model", model] if model else []),
@@ -3227,6 +3328,7 @@ class Chatroom:
                             else ["--no-session"])
             cmd = [
                 pi_bin, "-p", *session_args, "-nc",
+                *(["--mode", "json"] if on_stream is not None else []),
                 "--tools", tools,
                 # Read-only rounds: bash runs only the group search command.
                 *([] if allow_exec else ["-e", str(PI_SEARCH_GATE)]),
@@ -3314,7 +3416,11 @@ class Chatroom:
             if session is not None:
                 self._apply_usage_baseline(agent, session, attempts[-1], cli=cli)
         if cli == "pi" and proc.returncode == 0:
-            text = (proc.stdout or "").strip()
+            stdout_events = decode_events(proc.stdout or "")
+            if any(e.get("type") in ("message_end", "agent_end") for e in stdout_events):
+                text = (self._extract_cli_reply("pi", stdout_events) or "").strip()
+            else:
+                text = (proc.stdout or "").strip()
             if "<think>" in text:
                 text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
             text = text or None
@@ -6564,7 +6670,8 @@ class Chatroom:
         if chat_id and token:
             try:
                 placeholder_tg = self._telegram_sender(
-                    token, chat_id, PLACEHOLDER_TEXT, reply_to_message_id=owner_tg_id
+                    token, chat_id, PLACEHOLDER_TEXT,
+                    reply_to_message_id=None if private else owner_tg_id,  # owner DM: no quote needed
                 )
             except Exception:
                 try:
@@ -6572,28 +6679,7 @@ class Chatroom:
                 except Exception as exc:
                     self._log_api_error("placeholder", responder, exc)
 
-        progress_sent = False
         streamer = None
-
-        def report_progress(summary):
-            nonlocal placeholder_tg, progress_sent
-            if progress_sent or not summary:
-                return
-            progress_sent = True
-            if streamer is not None:
-                streamer.stop()
-            try:
-                self.send(responder, summary, host=host, tool_model=self._reply_signature(responder),
-                          issue_number=issue_number, msg_type="general", reply_to_msg_id=msg_id,
-                          chat_id=chat_id)
-            except Exception as exc:
-                self._log_api_error("progress", responder, exc)
-            if placeholder_tg and chat_id and token:
-                try:
-                    self._telegram_deleter(token, chat_id, placeholder_tg)
-                    placeholder_tg = None
-                except Exception as exc:
-                    self._log_api_error("delete", responder, exc)
 
         if placeholder_tg and chat_id and token:
             stream_interval = float(self.config.get("stream_edit_interval", STREAM_EDIT_INTERVAL))
@@ -6683,7 +6769,7 @@ class Chatroom:
                     responder, history,
                     f"{cue}\n\n{probe_rule}" if cue else probe_rule,
                     issue_number, allow_exec=exec_allowed, private=private,
-                    shared_session=shared, trigger=reason, on_progress=report_progress,
+                    shared_session=shared, trigger=reason,
                     on_stream=streamer,
                 )
                 wait = observe_request(probe)
@@ -6700,7 +6786,7 @@ class Chatroom:
                 ai_reply = self._reply_with_history(
                     responder, history, cue, issue_number, assess_issue_reply=assess_issue_reply,
                     allow_exec=exec_allowed, private=private, shared_session=shared,
-                    trigger=reason, compact_request=compact_request, on_progress=report_progress,
+                    trigger=reason, compact_request=compact_request,
                     on_stream=streamer,
                 )
                 pass
@@ -6721,7 +6807,7 @@ class Chatroom:
                     responder, history, f"{cue}\n\n{redo}" if cue else redo, issue_number,
                     assess_issue_reply=assess_issue_reply, allow_exec=exec_allowed, private=private,
                     shared_session=shared, trigger=reason, compact_request=compact_request,
-                    on_progress=report_progress, on_stream=streamer,
+                    on_stream=streamer,
                 ) or ai_reply
         finally:
             if streamer is not None:
@@ -7025,7 +7111,7 @@ class Chatroom:
                 private=table == "dm_messages",
             )
             try:
-                send_kwargs = {"reply_to_message_id": tg_reply_id}
+                send_kwargs = {"reply_to_message_id": None if table == "dm_messages" else tg_reply_id}
                 if reply_markup is not None:
                     send_kwargs["reply_markup"] = reply_markup
                 tg_msg_id = self._telegram_sender(token, chat_id, tg_text, **send_kwargs)
@@ -7197,19 +7283,6 @@ class Chatroom:
             }
             compact_request = ({} if private and owner_verified and self._session_compactor(responder)
                                and chat_id == self.owner_id() else None)
-            progress_sent = False
-
-            def report_progress(summary):
-                nonlocal progress_sent
-                if progress_sent or not summary:
-                    return
-                progress_sent = True
-                try:
-                    self.send(responder, summary, host=os.uname().nodename,
-                              tool_model=self._reply_signature(responder), issue_number=issue_number,
-                              msg_type="general", reply_to_msg_id=msg_id, chat_id=chat_id)
-                except Exception as exc:
-                    self._log_api_error("progress", responder, exc)
 
             self._set_active_turn(responder, turn_ctx)
             try:
@@ -7218,7 +7291,6 @@ class Chatroom:
                     private=chat_id not in (None, self.group_chat_id()),
                     shared_session=not private or chat_id == self.owner_id(),
                     trigger="deferred_retry", compact_request=compact_request,
-                    on_progress=report_progress,
                 )
             finally:
                 self._clear_active_turn(responder, turn_ctx)

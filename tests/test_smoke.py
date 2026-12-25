@@ -70,6 +70,65 @@ class ReplyContextTests(unittest.TestCase):
             chatroom.NICKNAME_DIR = old
 
 
+class StreamProgressTests(unittest.TestCase):
+    def test_cli_stream_adapter_extracts_thinking_across_clis(self):
+        class Sink:
+            def __init__(self):
+                self.tools, self.thinking = [], []
+
+            def feed_tool(self, name, args=None):
+                self.tools.append(name)
+
+            def feed_thinking(self, text):
+                self.thinking.append(text)
+
+        cases = {
+            "claude": [
+                {"type": "stream_event", "event": {"delta": {"type": "thinking_delta", "thinking": "先確認設定檔"}}},
+            ],
+            "opencode": [
+                {"type": "reasoning", "part": {"type": "reasoning", "text": "先檢查群聊紀錄"}},
+            ],
+            "pi": [
+                {"type": "message_update", "assistantMessageEvent": {"type": "thinking_delta", "delta": "整理目前脈絡"}},
+                {"type": "tool_execution_start", "toolName": "bash", "args": {"command": "ls"}},
+            ],
+            "codex": [
+                {"type": "item.completed", "item": {"type": "reasoning", "summary": [{"text": "先核對測試案例"}]}},
+            ],
+        }
+        for cli, events in cases.items():
+            sink = Sink()
+            adapter = chatroom.CliStreamAdapter(cli, sink)
+            for ev in events:
+                adapter.feed(json.dumps(ev, ensure_ascii=False) + "\n")
+            self.assertEqual(len(sink.thinking), 1, cli)
+            if cli == "pi":
+                self.assertEqual(sink.tools, ["bash"])
+
+    def test_stream_editor_shows_thinking_snippet(self):
+        edits = []
+        editor = chatroom.StreamReplyEditor(edits.append, lambda body: body, min_interval=0.0,
+                                            drain_interval=0.0)
+        editor.feed_thinking("嗯")
+        self.assertEqual(edits, [])
+        editor.feed_thinking("，先檢查 chatroom.py 的串流處理。再看測試是否齊全")
+        self.assertEqual(len(edits), 1)
+        self.assertTrue(edits[0].startswith("[思考] "))
+        self.assertIn("再看測試是否齊全", edits[0])
+        editor.feed_tool("Bash", {"command": "ls"})
+        self.assertTrue(edits[-1].startswith(chatroom.TOOL_STATUS_PREFIX))
+        editor.release("完成。")
+        editor.drain(sleep_fn=lambda _s: None)
+        self.assertEqual(edits[-1], "完成。")
+
+        hidden_edits = []
+        hidden = chatroom.StreamReplyEditor(hidden_edits.append, lambda body: body,
+                                            min_interval=0.0, allow_tool_status=False)
+        hidden.feed_thinking("這段不該顯示")
+        self.assertEqual(hidden_edits, [])
+
+
 class ChatroomStorageTests(unittest.TestCase):
     def test_send_and_read_local_chat_without_telegram(self):
         with tempfile.TemporaryDirectory() as tmp:
